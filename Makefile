@@ -1,4 +1,8 @@
 
+all: build/main
+
+plot: build/plot.png
+
 build/plot.png: build/main scripts/simple_ber.py
 	python scripts/simple_ber.py
 
