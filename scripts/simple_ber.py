@@ -62,11 +62,13 @@ ax[0][0].plot(p, ber_c2, label='Class 2 BER')
 ax[0][0].legend()
 ax[0][0].set_xlabel('Bit flip probability')
 ax[0][0].set_ylabel('BER')
+ax[0][0].set_title('TCH/FS')
 
 ax[1][0].plot(p, 100*block_err[0, :], label='Failed blocks', c='red')
 ax[1][0].legend()
 ax[1][0].set_xlabel('Bit flip probability')
 ax[1][0].set_ylabel('Percent')
+ax[1][0].set_title('Failed frames')
 
 
 ax[0][1].plot(p, ber[1, :], label='Total BER')
@@ -74,11 +76,13 @@ ax[0][1].plot(p, ber_raw[1, :], label='Raw BER', c='gray')
 ax[0][1].legend()
 ax[0][1].set_xlabel('Bit flip probability')
 ax[0][1].set_ylabel('BER')
+ax[0][1].set_title('CS-3')
 
 ax[1][1].plot(p, 100*block_err[1, :], label='Failed blocks', c='red')
 ax[1][1].legend()
 ax[1][1].set_xlabel('Bit flip probability')
 ax[1][1].set_ylabel('Percent')
+ax[1][1].set_title('Failed frames')
 
 fig.tight_layout()
 fig.savefig(OUT)
