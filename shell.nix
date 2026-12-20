@@ -3,7 +3,15 @@ mkShell {
   buildInputs = [
     gcc
     gnumake
-    libosmocore
+
+    autoconf
+    automake
+    libtool
+    talloc
+    gnutls
+    libmnl
+    lksctp-tools
+    pkg-config
 
     (python3.withPackages (python-pkgs: with python-pkgs; [
       numpy

@@ -1,0 +1,8 @@
+Running test_backpressure_queue_handling
+Testing backpressure scenario with queue management
+Queueing messages to simulate network backpressure
+Queueing messages completed: 23240 bytes
+Queue emptied: yes
+Final: queue_len=0
+Bytes queued=23240, written=23240, received=23240
+Received data matches queued data
