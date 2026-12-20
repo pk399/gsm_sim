@@ -1050,12 +1050,12 @@ int gsm0503_pdtch_decode(uint8_t *l2_data, const sbit_t *bursts, uint8_t *usf_p,
 		if (usf_p)
 			*usf_p = (conv[0] << 2) | (conv[1] << 1) | (conv[2] << 0);
 
+		osmo_ubit2pbit_ext(l2_data, 0, conv, 0, 184, 1);
+
 		rv = osmo_crc64gen_check_bits(&gsm0503_fire_crc40,
 			conv, 184, conv + 184);
 		if (rv)
-			return -1;
-
-		osmo_ubit2pbit_ext(l2_data, 0, conv, 0, 184, 1);
+			return -23;
 
 		return 23;
 	case 2:
@@ -1092,12 +1092,12 @@ int gsm0503_pdtch_decode(uint8_t *l2_data, const sbit_t *bursts, uint8_t *usf_p,
 		if (usf_p)
 			*usf_p = usf;
 
+		osmo_ubit2pbit_ext(l2_data, 0, conv, 3, 271, 1);
+
 		rv = osmo_crc16gen_check_bits(&gsm0503_cs234_crc16,
 			conv + 3, 271, conv + 3 + 271);
 		if (rv)
-			return -1;
-
-		osmo_ubit2pbit_ext(l2_data, 0, conv, 3, 271, 1);
+			return -34;
 
 		return 34;
 	case 3:
@@ -1134,12 +1134,12 @@ int gsm0503_pdtch_decode(uint8_t *l2_data, const sbit_t *bursts, uint8_t *usf_p,
 		if (usf_p)
 			*usf_p = usf;
 
+		osmo_ubit2pbit_ext(l2_data, 0, conv, 3, 315, 1);
+
 		rv = osmo_crc16gen_check_bits(&gsm0503_cs234_crc16,
 			conv + 3, 315, conv + 3 + 315);
 		if (rv)
-			return -1;
-
-		osmo_ubit2pbit_ext(l2_data, 0, conv, 3, 315, 1);
+			return -40;
 
 		return 40;
 	case 4:
@@ -1163,18 +1163,18 @@ int gsm0503_pdtch_decode(uint8_t *l2_data, const sbit_t *bursts, uint8_t *usf_p,
 		if (usf_p)
 			*usf_p = usf;
 
+		osmo_ubit2pbit_ext(l2_data, 0, conv, 9, 431, 1);
+
 		rv = osmo_crc16gen_check_bits(&gsm0503_cs234_crc16,
 			conv + 9, 431, conv + 9 + 431);
 		if (rv) {
 			*n_bits_total = 456 - 12;
 			*n_errors = *n_bits_total;
-			return -1;
+			return -54;
 		}
 
 		*n_bits_total = 456 - 12;
 		*n_errors = 0;
-
-		osmo_ubit2pbit_ext(l2_data, 0, conv, 9, 431, 1);
 
 		return 54;
 	default:
@@ -1860,7 +1860,7 @@ int gsm0503_tch_fr_decode(uint8_t *tch_data, const sbit_t *bursts,
 {
 	sbit_t iB[912], cB[456], h;
 	ubit_t conv[185], s[244], w[260], b[65], d[260], p[8];
-	int i, rv, len, steal = 0;
+	int i, rv, len = 0, steal = 0;
 
 	/* map from 8 bursts to interleaved data bits (iB) */
 	for (i = 0; i < 8; i++) {
@@ -1878,7 +1878,7 @@ int gsm0503_tch_fr_decode(uint8_t *tch_data, const sbit_t *bursts,
 		rv = _xcch_decode_cB(tch_data, cB, n_errors, n_bits_total);
 		if (rv) {
 			/* Error decoding FACCH frame */
-			return -1;
+			return -GSM_MACBLOCK_LEN;
 		}
 
 		return GSM_MACBLOCK_LEN;
@@ -1897,7 +1897,7 @@ int gsm0503_tch_fr_decode(uint8_t *tch_data, const sbit_t *bursts,
 	rv = osmo_crc8gen_check_bits(&gsm0503_tch_fr_crc3, d, 50, p);
 	if (rv) {
 		/* Error checking CRC8 for the FR part of an EFR/FR frame */
-		return -1;
+		len = efr ? -GSM_EFR_BYTES : -GSM_FR_BYTES;
 	}
 
 	if (efr) {
@@ -1916,18 +1916,22 @@ int gsm0503_tch_fr_decode(uint8_t *tch_data, const sbit_t *bursts,
 		rv = osmo_crc8gen_check_bits(&gsm0503_tch_efr_crc8, b, 65, p);
 		if (rv) {
 			/* Error checking CRC8 for the EFR part of an EFR frame */
-			return -1;
+			len = -GSM_EFR_BYTES;
 		}
 
 		tch_efr_reassemble(tch_data, s);
 
-		len = GSM_EFR_BYTES;
+		if (!len) {
+			len = GSM_EFR_BYTES;
+		}
 	} else {
 		tch_fr_d_to_b(w, d);
 
 		tch_fr_reassemble(tch_data, w, net_order);
 
-		len = GSM_FR_BYTES;
+		if (!len) {
+			len = GSM_FR_BYTES;
+		}
 	}
 
 	return len;

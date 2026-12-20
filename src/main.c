@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
         case 1:
             n_bits_total = 315;
             r = gsm0503_pdtch_decode(data_rx, soft_bursts, NULL, &n_errors_raw, &n_bits_total_f);
-            assert(r == n_bytes || r == -1);
+            assert(r == n_bytes || r == -n_bytes);
             /*if (r != n_bytes) {
                 r = -1;
             }*/

@@ -36,13 +36,6 @@ for tp in tpp:
                 print(args, sargs, t)
                 break
 
-            # if not skipped, the err value are unreliable
-            # because of uninitialized values
-            if kv['block_err']:
-                k = 'block_err'
-                acc[k] = acc.get(k, 0) + kv['block_err']
-                continue
-
             for k, v in kv.items():
                 acc[k] = acc.get(k, 0) + v
 
