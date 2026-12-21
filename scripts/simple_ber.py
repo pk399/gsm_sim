@@ -8,9 +8,8 @@ OUT = './build/plot.png'
 
 BIN = './build/main'
 NITER = 2000
-p = np.linspace(0, .06, 15);
-#p = np.linspace(0, .1, 20)
-tpp = [0, 1]
+p = np.linspace(0, .1, 20)
+tpp = [0, 1, 2]
 ber = np.zeros((len(tpp), len(p)))
 ber_raw = np.zeros((len(tpp), len(p)))
 block_err = np.zeros((len(tpp), len(p)))
@@ -46,7 +45,7 @@ for tp in tpp:
             ber_c1[i] = acc['n_errors_c1']/acc['n_bits_c1']
             ber_c2[i] = acc['n_errors_c2']/acc['n_bits_c2']
 
-fig, ax = plt.subplots(2, 2, dpi = 300)
+fig, ax = plt.subplots(2, 3, dpi = 300)
 
 ax[0][0].plot(p, ber[0, :], label='Total BER')
 ax[0][0].plot(p, ber_raw[0, :], label='Raw BER', c='gray')
@@ -76,6 +75,20 @@ ax[1][1].legend()
 ax[1][1].set_xlabel('Bit flip probability')
 ax[1][1].set_ylabel('Percent')
 ax[1][1].set_title('Failed frames')
+
+
+ax[0][2].plot(p, ber[2, :], label='Total BER')
+ax[0][2].plot(p, ber_raw[2, :], label='Raw BER', c='gray')
+ax[0][2].legend()
+ax[0][2].set_xlabel('Bit flip probability')
+ax[0][2].set_ylabel('BER')
+ax[0][2].set_title('MCS-5 (no header flips)')
+
+ax[1][2].plot(p, 100*block_err[2, :], label='Failed blocks', c='red')
+ax[1][2].legend()
+ax[1][2].set_xlabel('Bit flip probability')
+ax[1][2].set_ylabel('Percent')
+ax[1][2].set_title('Failed frames')
 
 fig.tight_layout()
 fig.savefig(OUT)

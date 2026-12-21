@@ -904,14 +904,15 @@ static int egprs_decode_data(uint8_t *l2_data, const sbit_t *c,
 
 	osmo_conv_decode_ber_punctured(code->data_conv, C, u,
 		n_errors, n_bits_total, code->data_punc[p]);
+
+	/* Offsets output pointer on the second block of Type 1 MCS */
+	osmo_ubit2pbit_ext(l2_data, code->hdr_len + blk * data_len,
+					   u, 0, data_len, 1);
+
 	rc = osmo_crc16gen_check_bits(&gsm0503_mcs_crc12, u,
 		data_len, u + data_len);
 	if (rc)
 		return -1;
-
-	/* Offsets output pointer on the second block of Type 1 MCS */
-	osmo_ubit2pbit_ext(l2_data, code->hdr_len + blk * data_len,
-		u, 0, data_len, 1);
 
 	/* Return the number of bytes required for the bit message */
 	return OSMO_BYTES_FOR_BITS(code->hdr_len + code->data_len);
@@ -1438,6 +1439,98 @@ int gsm0503_pdtch_egprs_encode(ubit_t *bursts,
 		GSM0503_EGPRS_BURSTS_NBITS : GSM0503_GPRS_BURSTS_NBITS;
 
 bad_header:
+	/* Invalid EGPRS MCS-X header */
+	return -1;
+}
+
+/*! EGPRS UL message encoding
+ *  \param[out] bursts caller-allocated buffer for unpacked burst bits
+ *  \param[in] l2_data L2 (MAC) block to be encoded
+ *  \param[in] l2_len length of l2_data in bytes, used to determine MCS
+ *  \returns number of bits encoded; negative on error */
+int gsm0503_pdtch_egprs_encode_ul(ubit_t *bursts,
+							   const uint8_t *l2_data, uint8_t l2_len)
+{
+	ubit_t hc[EGPRS_DATA_C_MAX], dc[EGPRS_DATA_DC_MAX];
+	//ubit_t c1[EGPRS_DATA_C1], c2[EGPRS_DATA_C2];
+	uint8_t mcs;
+	struct egprs_cps cps;
+	union gprs_rlc_ul_hdr_egprs *hdr;
+
+	switch (l2_len) {
+		case 61:
+			mcs = EGPRS_MCS5;
+			break;
+		default:
+			return -1;
+	}
+
+	/* Read header */
+	hdr = (union gprs_rlc_ul_hdr_egprs *) l2_data;
+
+	switch (mcs) {
+		case EGPRS_MCS5:
+			if ((egprs_parse_ul_cps(&cps, hdr, EGPRS_HDR_TYPE2) < 0) ||
+				(cps.mcs != mcs))
+				goto bad_header;
+
+			// Adapter from egprs_encode_hdr
+			ubit_t upp[EGPRS_HDR_UPP_MAX], C[EGPRS_HDR_C_MAX];
+			const struct gsm0503_mcs_code *code;
+
+			code = &gsm0503_mcs_ul_codes[mcs];
+
+			osmo_pbit2ubit_ext(upp, 0, l2_data, 0, code->hdr_len, 1);
+			osmo_crc8gen_set_bits(&gsm0503_mcs_crc8_hdr, upp,
+								  code->hdr_len, upp + code->hdr_len);
+
+			osmo_conv_encode(code->hdr_conv, upp, C);
+
+			memcpy(hc, C, code->hdr_code_len);
+			hc[135] = hc[135];
+
+			// Adapted from egprs_encode_data
+			int p = cps.p[0];
+			int i, j, data_len;
+			ubit_t u[EGPRS_DATA_U_MAX], CC[EGPRS_DATA_C_MAX];
+
+			data_len = code->data_len;
+
+			osmo_pbit2ubit_ext(u, 0, l2_data,
+				code->hdr_len, data_len, 1);
+
+			osmo_crc16gen_set_bits(&gsm0503_mcs_crc12, u, data_len, u + data_len);
+
+			osmo_conv_encode(code->data_conv, u, CC);
+
+			if (!code->data_punc[p]) {
+				/* Invalid MCS-X data puncture matrix */
+				return -1;
+			}
+
+			for (i = 0, j = 0; i < code->data_code_len; i++) {
+				if (!code->data_punc[p][i])
+					dc[j++] = CC[i];
+			}
+
+			// Adapted from egprs_type2_map
+			ubit_t hi[EGPRS_HDR_HC_MAX];
+			ubit_t di[EGPRS_DATA_DC_MAX];
+
+			gsm0503_mcs5_ul_interleave(hc, dc, hi, di);
+
+			for (i = 0; i < 4; i++) {
+				gsm0503_mcs5_ul_burst_map(di, &bursts[i * 348], hi, i);
+				gsm0503_mcs5_burst_swap((sbit_t *) &bursts[i * 348]);
+			}
+
+			break;
+	}
+
+	return mcs >= EGPRS_MCS5 ?
+	GSM0503_EGPRS_BURSTS_NBITS : GSM0503_GPRS_BURSTS_NBITS;
+
+	bad_header:
 	/* Invalid EGPRS MCS-X header */
 	return -1;
 }

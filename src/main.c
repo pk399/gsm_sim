@@ -49,6 +49,7 @@ int main(int argc, char** argv) {
     }
 
     int n_bytes = 0;
+    int skip_bytes = 0;
     switch (type) {
         case 0:
             n_bytes = GSM_FR_BYTES;
@@ -56,25 +57,38 @@ int main(int argc, char** argv) {
         case 1:
             n_bytes = 40; // CS-3
             break;
+        case 2:
+            skip_bytes = 6;
+            n_bytes = 61; // MCS-5
     }
 
     int r;
     int net_order = 0;
 
     uint8_t data_tx[n_bytes] = {};
-    for (int i = 0; i < n_bytes; i++) {
+    for (int i = skip_bytes; i < n_bytes; i++) {
         data_tx[i] = rand();
     }
-    if (type == 0)
-        data_tx[0] = (0xd << 4);// | (data_tx[0] >> 4);
+    switch (type) {
+        case 0:
+            data_tx[0] = (0xd << 4);// | (data_tx[0] >> 4);
+            break;
+        case 2:
+            data_tx[2] = 0b01000000;
+            data_tx[3] = 0b00000001; // MCS-5/P2 (04.60)
+            break;
+    }
 
-    ubit_t bursts[8*116] = {};
+    ubit_t bursts[4*348] = {}; // Max possible (MCS-5)
     switch (type) {
         case 0:
             r = gsm0503_tch_fr_encode(bursts, data_tx, n_bytes, net_order);
             break;
         case 1:
             r = gsm0503_pdtch_encode(bursts, data_tx, n_bytes);
+            break;
+        case 2:
+            r = gsm0503_pdtch_egprs_encode_ul(bursts, data_tx, n_bytes);
             break;
     }
     assert(r >= 0);
@@ -93,6 +107,27 @@ int main(int argc, char** argv) {
                 if ((i % 116 == 57) || (i % 116 == 58))
                     continue;
                 break;
+            case 2:
+                // header, q and some data bits
+                switch (i % 348) {
+                    case 144:
+                    case 145:
+                    case 147:
+                    case 148:
+                    case 150:
+                    case 151:
+                    case 195:
+                    case 196:
+                    case 198:
+                    case 199:
+                    case 201:
+                    case 202:
+                        continue;
+                }
+                if ((i % 348 >= 156) && (i % 348 <= 191))
+                    continue;
+                break;
+            break;
         }
 
         double a = (double) rand() / RAND_MAX;
@@ -101,7 +136,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    uint8_t data_rx[54] = {}; // max in all cases
+    uint8_t data_rx[61] = {}; // max in all cases
     int n_bits_total = 0, n_errors_raw = 0, n_bits_total_f = 0;
     switch (type) {
         case 0:
@@ -116,10 +151,27 @@ int main(int argc, char** argv) {
                 r = -1;
             }*/
             break;
+        case 2:
+            n_bits_total = 487;
+            r = gsm0503_pdtch_egprs_decode(data_rx, soft_bursts, 4*348, NULL, &n_errors_raw, &n_bits_total_f);
+            assert(r == n_bytes || r == -14);
     }
     int block_err = r < 0;
 
-    int n_errors_total = calc_ber_bytes(data_tx, data_rx, n_bits_total, 8);
+
+    int skip_bits = 0;
+    switch (type) {
+        case 0:
+            skip_bits = 8;
+            break;
+        case 1:
+            skip_bits = 0;
+            break;
+        case 2:
+            skip_bits = 38;
+            break;
+    }
+    int n_errors_total = calc_ber_bytes(data_tx, data_rx, n_bits_total, skip_bits);
 
     int n_bits_c1, n_bits_c2, n_errors_c1, n_errors_c2;
     if (type == 0) {

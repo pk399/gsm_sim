@@ -43,6 +43,9 @@ int gsm0503_pdtch_egprs_encode(ubit_t *bursts, const uint8_t *l2_data,
 int gsm0503_pdtch_egprs_decode(uint8_t *l2_data, const sbit_t *bursts,
 	uint16_t nbits, uint8_t *usf_p, int *n_errors, int *n_bits_total);
 
+int gsm0503_pdtch_egprs_encode_ul(ubit_t *bursts, const uint8_t *l2_data,
+							   uint8_t l2_len);
+
 int gsm0503_tch_fr_encode(ubit_t *bursts, const uint8_t *tch_data, int len,
 	int net_order);
 int gsm0503_tch_fr_decode(uint8_t *tch_data, const sbit_t *bursts, int net_order,
